@@ -20,6 +20,17 @@ class Response(BaseModel):
     data: Optional[Any] = Field(None, alias="data", description="请求成功才有")
 
 
+ALREADY_SIGNED_KEYWORDS = ("重复签到", "已签到", "已簽到", "已经签到")
+ALREADY_SIGNED_CODE = 1511
+
+
+def is_already_signed(resp: "Response") -> bool:
+    """Whether the API refused the request only because today's sign-in is already done."""
+    if resp.code == ALREADY_SIGNED_CODE:
+        return True
+    return any(keyword in resp.msg for keyword in ALREADY_SIGNED_KEYWORDS)
+
+
 class KurobbsClientException(Exception):
     """Custom exception for Kurobbs client errors."""
 
@@ -82,14 +93,14 @@ class KurobbsClient:
         """Get mine info."""
         res = self._post(self.USER_MINE_URL, {"type": type})
         if not res.data:
-            raise KurobbsClientException("User info is missing in response.")
+            raise KurobbsClientException(f"获取用户信息失败: code={res.code}, msg={res.msg}")
         return res.data
 
     def get_user_game_list(self, user_id: int) -> Dict[str, Any]:
         """Get the list of games for the user."""
         res = self._post(self.FIND_ROLE_LIST_API_URL, {"queryUserId": user_id})
         if not res.data:
-            raise KurobbsClientException("User game list is missing in response.")
+            raise KurobbsClientException(f"获取角色列表失败: code={res.code}, msg={res.msg}")
         return res.data
 
     def checkin(self) -> Response:
@@ -130,6 +141,10 @@ class KurobbsClient:
         if resp.success:
             self.result[action_name] = success_message
             logger.info("{} -> {}", action_name, success_message)
+        elif is_already_signed(resp):
+            already_message = f"{success_message}（今日已签到，无需重复签到）"
+            self.result[action_name] = already_message
+            logger.info("{} -> {}", action_name, already_message)
         else:
             self.exceptions.append(KurobbsClientException(f"{failure_message}, {resp.msg}"))
 
