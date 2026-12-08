@@ -5,6 +5,9 @@ on:
     # 每天早上 6 点北京时间（UTC+8）运行
     - cron: '0 22 * * *'  # UTC 时间 22:00 对应北京时间 6:00
   workflow_dispatch:  # 允许手动触发
+  push:
+    paths:
+      - ".trigger/**"
 
 jobs:
   auto-sign:
